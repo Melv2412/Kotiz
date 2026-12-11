@@ -1,0 +1,155 @@
+{% extends 'cotisation/base.html' %}
+{% load cotisation_extras %}
+{% block title %}{{ cotisation.nom }}{% endblock %}
+{% block retour %}<a class="iconbtn back" href="{% url 'cotisations_liste' %}" aria-label="Toutes les cotisations">{% icon "back" %}</a>{% endblock %}
+{% block entete %}<h1>{{ cotisation.nom }}</h1>
+<p>{% if cotisation.est_cloturee %}Clôturée le {{ cotisation.cloturee_le|date:"d/m/Y" }}{% elif cotisation.est_libre %}Cotisation libre{% elif not cotisation.a_commence %}Commence le {{ cotisation.date_depart|date:"d/m/Y" }}{% else %}Semaine {{ semaine_numero }}, du {{ semaine_lundi|date:"j F" }} au {{ semaine_dimanche|date:"j F" }}{% endif %}</p>{% endblock %}
+
+{% block content %}
+<div class="cols">
+  <div class="aside stack">
+    <section class="board" aria-label="Résumé de la caisse">
+      {% include "cotisation/_court.html" %}
+      <p class="board-label">{% if cotisation.est_cloturee %}Solde final{% else %}En caisse{% endif %}</p>
+      <p class="board-figure">{{ solde|fcfa }}<small>F</small></p>
+      <dl class="board-stats">
+        <div><dt>Collecté</dt><dd>{{ total_collecte|fcfa }}</dd></div>
+        {% if cotisation.est_libre %}
+        <div><dt>Membres</dt><dd>{{ actifs|length }}</dd></div>
+        {% else %}
+        <div><dt>{% if cotisation.est_cloturee %}Impayés{% else %}Attendu{% endif %}</dt><dd>{{ total_du|fcfa }}</dd></div>
+        <div><dt>À jour</dt><dd>{{ nb_a_jour }} / {{ actifs|length }}</dd></div>
+        {% endif %}
+      </dl>
+    </section>
+
+    {% if pause and not cotisation.est_cloturee and not cotisation.est_libre %}
+    <div class="notice">
+      {% icon "pause" %}
+      <div><strong>En pause depuis le {{ pause.date_debut|date:"d/m/Y" }}</strong><br><span class="hint">Aucune semaine ne s'ajoute</span></div>
+      {% if peut_ecrire %}
+      <form method="post" action="{% url 'cotisation_reprise' cotisation.pk %}" data-confirm="Relancer la cotisation pour tout le monde ?">{% csrf_token %}
+        <button type="submit" class="btn">{% icon "play" %}Reprendre</button></form>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    {% if peut_ecrire %}
+    <div class="actions">
+      <a class="btn btn-primary" href="{% url 'paiement_ajouter_cotisation' cotisation.pk %}">{% icon "plus" %}Paiement</a>
+      <a class="btn" href="{% url 'participant_ajouter_cotisation' cotisation.pk %}">{% icon "user-plus" %}Membre</a>
+    </div>
+    {% endif %}
+
+    {% if is_gestionnaire and message_relance %}
+    <section class="panel pad" aria-labelledby="t-relance">
+      <h2 class="title" id="t-relance">Relancer les retards</h2>
+      <p class="hint" style="margin-bottom:12px">{{ nb_retard }} membre{{ nb_retard|pluralize }}, {{ total_du|fcfa }} F attendus</p>
+      <div class="actions">
+        <a class="btn" href="{{ lien_relance }}" target="_blank" rel="noopener">{% icon "send" %}WhatsApp</a>
+        <button type="button" class="btn" data-copy="texte-relance">{% icon "copy" %}<span>Copier</span></button>
+      </div>
+      <textarea id="texte-relance" rows="6" readonly hidden>{{ message_relance }}</textarea>
+    </section>
+    {% endif %}
+  </div>
+
+  <div class="body stack">
+    <section aria-labelledby="t-membres">
+      <div class="section-head">
+        <h2 id="t-membres">Membres</h2>
+        {% if is_gestionnaire %}<a class="link" href="{% url 'export_etat_semaine_pdf_cotisation' cotisation.pk %}">{% icon "download" %}État en PDF</a>{% endif %}
+      </div>
+      {% if actifs %}
+      <div class="toolbar">
+        <div class="searchbox">{% icon "search" %}<label class="sr" for="recherche">Rechercher un membre</label><input id="recherche" type="search" placeholder="Rechercher"></div>
+        {% if not cotisation.est_libre %}
+        <div class="chips" role="group" aria-label="Filtrer par statut">
+          <button type="button" class="chip" data-filtre="tous" aria-pressed="true">Tous {{ actifs|length }}</button>
+          <button type="button" class="chip" data-filtre="retard" aria-pressed="false">En retard {{ nb_retard }}</button>
+          <button type="button" class="chip" data-filtre="ok" aria-pressed="false">À jour {{ nb_a_jour }}</button>
+        </div>
+        {% endif %}
+      </div>
+      {% endif %}
+      <div class="panel">
+        {% if actifs %}
+        <ul class="list" id="membres">
+          {% for x in actifs %}
+          <li data-nom="{{ x.participant.nom|lower }}" data-groupe="{% if x.statut_code == 'retard' %}retard{% else %}ok{% endif %}">
+            <a class="row" href="{% url 'participant_detail' x.participant.pk %}">
+              <span class="avatar" aria-hidden="true">{{ x.participant.nom|initiales }}</span>
+              <span class="row-main">
+                <span class="row-title">{{ x.participant.nom }}</span>
+                {% if not cotisation.est_libre %}{% include "cotisation/_bande.html" with bande=x.bande %}{% endif %}
+              </span>
+              <span class="row-end">
+                <span class="amount">{{ x.total_paye|fcfa }} F</span><br>
+                {% if x.statut_code == 'retard' %}<span class="status s-retard">Doit {{ x.montant_du|fcfa }} F</span>
+                {% elif x.statut_code == 'avance' %}<span class="status s-avance">{{ x.statut_n }} sem. d'avance</span>
+                {% elif x.statut_code == 'jour' %}<span class="status s-jour">À jour</span>
+                {% else %}<span class="row-meta">versés</span>{% endif %}
+              </span>
+            </a>
+          </li>
+          {% endfor %}
+        </ul>
+        <p class="empty" id="aucun" hidden>Aucun membre ne correspond</p>
+        {% else %}
+        <div class="empty">Aucun membre pour l'instant
+          {% if peut_ecrire %}<br><a class="btn" href="{% url 'participant_ajouter_cotisation' cotisation.pk %}">{% icon "user-plus" %}Ajouter le premier</a>{% endif %}
+        </div>
+        {% endif %}
+      </div>
+      {% if not cotisation.est_libre and actifs %}
+      <div class="legend">
+        <span><i class="key"></i>Payée</span><span><i class="key retard"></i>Due</span>
+        <span><i class="key pause"></i>Pause</span><span><i class="key avance"></i>Avance</span>
+      </div>
+      {% endif %}
+    </section>
+
+    {% if anciens %}
+    <section aria-labelledby="t-anciens">
+      <div class="section-head"><h2 id="t-anciens">Désactivés</h2></div>
+      <ul class="list panel">
+        {% for x in anciens %}
+        <li><a class="row" href="{% url 'participant_detail' x.participant.pk %}">
+          <span class="avatar" aria-hidden="true">{{ x.participant.nom|initiales }}</span>
+          <span class="row-main"><span class="row-title">{{ x.participant.nom }}</span><span class="row-meta">{{ x.total_paye|fcfa }} F versés</span></span>
+          <span class="row-end">{% if x.montant_du %}<span class="status s-off">Reste {{ x.montant_du|fcfa }} F</span>{% else %}<span class="status s-off">Soldé</span>{% endif %}</span>
+        </a></li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  (function () {
+    var champ = document.getElementById('recherche');
+    if (!champ) return;
+    var filtre = 'tous', lignes = document.querySelectorAll('#membres li[data-nom]');
+    function simple(t) { return t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
+    function maj() {
+      var q = simple(champ.value.trim()), visibles = 0;
+      lignes.forEach(function (li) {
+        var ok = simple(li.dataset.nom).indexOf(q) > -1 && (filtre === 'tous' || li.dataset.groupe === filtre);
+        li.hidden = !ok; if (ok) visibles++;
+      });
+      document.getElementById('aucun').hidden = visibles > 0;
+    }
+    champ.addEventListener('input', maj);
+    document.querySelectorAll('[data-filtre]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        filtre = b.dataset.filtre;
+        document.querySelectorAll('[data-filtre]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); });
+        maj();
+      });
+    });
+  })();
+</script>
+{% endblock %}

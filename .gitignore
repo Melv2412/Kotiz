@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+db.sqlite3*
+.secret_key
+media/
+exports/
+*.pdf
+*.zip
+.env
+mes-codes.txt

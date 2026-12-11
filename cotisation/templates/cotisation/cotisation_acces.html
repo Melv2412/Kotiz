@@ -1,0 +1,40 @@
+{% extends 'cotisation/base.html' %}
+{% load cotisation_extras %}
+{% block title %}Accès · {{ c.nom }}{% endblock %}
+{% block retour %}<a class="iconbtn back" href="{% url 'cotisations_liste' %}" aria-label="Toutes les cotisations">{% icon "back" %}</a>{% endblock %}
+{% block entete %}<h1>{{ c.nom }}</h1><p>{% if c.est_libre %}Cotisation libre{% else %}{{ c.montant_hebdo|fcfa }} F par semaine, depuis le {{ c.date_depart|date:"d/m/Y" }}{% endif %}</p>{% endblock %}
+
+{% block content %}
+<div class="narrow stack">
+  {% if erreur %}<div class="flash error" role="alert">{{ erreur }}</div>{% endif %}
+
+  {% if c.code_membre %}
+  <form method="post" class="form panel pad">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="membre">
+    <h2 class="title">Consulter</h2>
+    <div class="field"><label for="code-membre">Code membre</label>
+      <input id="code-membre" type="password" name="code" autocomplete="current-password" required></div>
+    <button type="submit" class="btn btn-block">Voir la cotisation</button>
+  </form>
+  {% else %}
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="visiteur">
+    <button type="submit" class="btn btn-block">Consulter sans code</button>
+  </form>
+  {% endif %}
+
+  <form method="post" class="form panel pad">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="gestionnaire">
+    <h2 class="title">Gérer</h2>
+    <div class="field"><label for="pin">Code PIN gestionnaire</label>
+      <input id="pin" type="password" name="code" autocomplete="current-password" required></div>
+    <div class="field"><label for="auteur">Votre prénom (facultatif)</label>
+      <input id="auteur" type="text" name="auteur" maxlength="50" autocomplete="given-name">
+      <p class="hint">Apparaît dans l'historique des actions</p></div>
+    <button type="submit" class="btn btn-primary btn-block">Entrer</button>
+  </form>
+</div>
+{% endblock %}

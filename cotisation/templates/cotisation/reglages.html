@@ -1,0 +1,70 @@
+{% extends 'cotisation/base.html' %}
+{% load cotisation_extras %}
+{% block title %}Réglages · {{ cotisation.nom }}{% endblock %}
+{% block entete %}<h1>Réglages</h1><p>{{ cotisation.nom }}</p>{% endblock %}
+
+{% block content %}
+<div class="cols">
+  <div class="aside stack">
+    <section aria-labelledby="t-saison">
+      <div class="section-head"><h2 id="t-saison">Saison</h2></div>
+      <div class="panel pad stack" style="gap:12px">
+        {% if cotisation.est_cloturee %}
+          <p class="hint">Clôturée le {{ cotisation.cloturee_le|date:"d/m/Y" }}. Les comptes sont figés.</p>
+          <a class="btn btn-primary btn-block" href="{% url 'cotisation_creer' %}?depuis={{ cotisation.pk }}">{% icon "plus" %}Nouvelle saison</a>
+          <form method="post" action="{% url 'cotisation_rouvrir' cotisation.pk %}" data-confirm="Rouvrir cette cotisation ? La période de clôture comptera comme une pause.">{% csrf_token %}
+            <button type="submit" class="btn btn-block">Rouvrir</button></form>
+        {% else %}
+          {% if not cotisation.est_libre %}
+            {% if pause %}
+            <p class="hint">En pause depuis le {{ pause.date_debut|date:"d/m/Y" }}</p>
+            <form method="post" action="{% url 'cotisation_reprise' cotisation.pk %}" data-confirm="Relancer la cotisation pour tout le monde ?">{% csrf_token %}
+              <button type="submit" class="btn btn-block">{% icon "play" %}Reprendre la cotisation</button></form>
+            {% else %}
+            <form method="post" action="{% url 'cotisation_pause' cotisation.pk %}" data-confirm="Mettre la cotisation en pause pour tout le monde ?">{% csrf_token %}
+              <button type="submit" class="btn btn-block">{% icon "pause" %}Tout mettre en pause</button></form>
+            {% endif %}
+          {% endif %}
+          <form method="post" action="{% url 'cotisation_cloturer' cotisation.pk %}" data-confirm="Clôturer la cotisation ? Plus aucune saisie possible tant qu'elle n'est pas rouverte.">{% csrf_token %}
+            <button type="submit" class="btn btn-block">{% icon "lock" %}Clôturer la saison</button></form>
+        {% endif %}
+      </div>
+    </section>
+
+    <section aria-labelledby="t-donnees">
+      <div class="section-head"><h2 id="t-donnees">Données</h2></div>
+      <ul class="list panel">
+        <li><a class="row" href="{% url 'cotisation_historique' cotisation.pk %}">{% icon "history" %}<span class="row-main">Historique des actions</span>{% icon "next" %}</a></li>
+        <li><a class="row" href="{% url 'export_membres_csv' cotisation.pk %}">{% icon "download" %}<span class="row-main">Membres (CSV)</span></a></li>
+        <li><a class="row" href="{% url 'export_journal_csv' cotisation.pk %}">{% icon "download" %}<span class="row-main">Paiements et dépenses (CSV)</span></a></li>
+        <li><a class="row" href="{% url 'cotisations_liste' %}">{% icon "users" %}<span class="row-main">Toutes les cotisations</span>{% icon "next" %}</a></li>
+      </ul>
+    </section>
+
+    <form method="post" action="{% url 'cotisation_logout' cotisation.pk %}">{% csrf_token %}
+      <button type="submit" class="btn btn-block">{% icon "logout" %}Quitter le mode gestionnaire</button></form>
+  </div>
+
+  <div class="body">
+    <section aria-labelledby="t-reglages">
+      <div class="section-head"><h2 id="t-reglages">Cotisation</h2></div>
+      {% if cotisation.est_cloturee %}
+      <p class="panel empty">Rouvrez la cotisation pour modifier ses réglages</p>
+      {% else %}
+      <form method="post" class="form panel pad" novalidate>
+        {% csrf_token %}
+        {% for e in form.non_field_errors %}<p class="error" role="alert">{{ e }}</p>{% endfor %}
+        {% for champ in form %}
+          {% include "cotisation/_champ.html" %}
+          {% if champ.name == 'type_cotisation' %}<p class="hint" id="aide-type" style="margin-top:-14px"></p>{% endif %}
+        {% endfor %}
+        <p class="hint">Changer le montant, le type ou la première semaine recalcule les retards depuis le début.</p>
+        <button type="submit" class="btn btn-primary btn-block">Enregistrer</button>
+      </form>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}{% include "cotisation/_type_js.html" %}{% endblock %}

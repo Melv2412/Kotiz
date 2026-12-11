@@ -1,0 +1,134 @@
+{% extends 'cotisation/base.html' %}
+{% load cotisation_extras %}
+{% block title %}{{ participant.nom }}{% endblock %}
+{% block retour %}<a class="iconbtn back" href="{% url 'dashboard_cotisation' cotisation.pk %}" aria-label="Retour aux membres">{% icon "back" %}</a>{% endblock %}
+{% block entete %}<h1>{{ participant.nom }}</h1><p>{% if not participant.actif %}Désactivé{% else %}{{ cotisation.nom }}{% endif %}{% if is_gestionnaire and participant.telephone %} · {{ participant.telephone }}{% endif %}</p>{% endblock %}
+{% block actions %}{% if peut_ecrire %}<a class="iconbtn" href="{% url 'participant_modifier' participant.pk %}" aria-label="Modifier la fiche">{% icon "pencil" %}</a>{% endif %}{% endblock %}
+
+{% block content %}
+<div class="cols">
+  <div class="aside stack">
+    <section class="board" aria-label="Situation">
+      {% include "cotisation/_court.html" %}
+      {% if montant_du %}
+        <p class="board-label">Reste à régler</p>
+        <p class="board-figure">{{ montant_du|fcfa }}<small>F</small></p>
+      {% else %}
+        <p class="board-label">Total versé</p>
+        <p class="board-figure">{{ total_paye|fcfa }}<small>F</small></p>
+      {% endif %}
+      <dl class="board-stats">
+        {% if cotisation.est_libre %}
+        <div><dt>Versements</dt><dd>{{ paiements|length }}</dd></div>
+        {% else %}
+        <div><dt>{% if montant_du %}Versé{% elif statut_code == 'avance' %}Avance{% else %}Statut{% endif %}</dt>
+          <dd>{% if montant_du %}{{ total_paye|fcfa }}{% elif statut_code == 'avance' %}{{ statut_n }} sem.{% else %}À jour{% endif %}</dd></div>
+        <div><dt>Payées</dt><dd>{{ semaines_payees }}</dd></div>
+        <div><dt>Dues à ce jour</dt><dd>{{ semaines_dues }}</dd></div>
+        {% endif %}
+      </dl>
+    </section>
+
+    {% if is_gestionnaire %}
+    <div class="actions">
+      {% if peut_ecrire and participant.actif %}<a class="btn btn-primary" href="{% url 'paiement_participant' participant.pk %}">{% icon "plus" %}Paiement</a>
+      {% elif peut_ecrire %}<a class="btn" href="{% url 'paiement_participant' participant.pk %}">{% icon "plus" %}Paiement</a>{% endif %}
+      <a class="btn" href="{% url 'export_participant_pdf' participant.pk %}">{% icon "download" %}Relevé PDF</a>
+    </div>
+    {% if message_relance %}
+    <section class="panel pad" aria-labelledby="t-relance">
+      <h2 class="title" id="t-relance">Relancer</h2>
+      <p class="hint" style="margin-bottom:12px">{{ message_relance }}</p>
+      <div class="actions">
+        <a class="btn" href="{{ lien_relance }}" target="_blank" rel="noopener">{% icon "send" %}WhatsApp</a>
+        <button type="button" class="btn" data-copy="texte-relance">{% icon "copy" %}<span>Copier</span></button>
+      </div>
+      <textarea id="texte-relance" rows="4" readonly hidden>{{ message_relance }}</textarea>
+    </section>
+    {% endif %}
+    {% endif %}
+  </div>
+
+  <div class="body stack">
+    {% if bande %}
+    <section aria-labelledby="t-saison">
+      <div class="section-head"><h2 id="t-saison">Saison</h2><span class="hint">depuis le {{ cotisation.date_depart|date:"d/m/Y" }}</span></div>
+      <div class="panel pad">
+        {% include "cotisation/_bande.html" with grande=True %}
+        <p class="sr">{{ semaines_payees }} semaines payées, {{ semaines_dues }} dues à ce jour</p>
+        <div class="legend">
+          <span><i class="key"></i>Payée</span><span><i class="key retard"></i>Due</span>
+          <span><i class="key pause"></i>Pause</span><span><i class="key avance"></i>Avance</span>
+        </div>
+      </div>
+    </section>
+    {% endif %}
+
+    <section aria-labelledby="t-paiements">
+      <div class="section-head"><h2 id="t-paiements">Paiements</h2></div>
+      <div class="panel">
+        {% if paiements %}
+        <ul class="list">
+          {% for p in paiements %}
+          <li><div class="row">
+            <span class="row-main"><span class="amount">{{ p.montant|fcfa }} F</span>
+              <span class="row-meta">{{ p.date_paiement|date:"j F Y" }}{% if not cotisation.est_libre %} · {{ p.semaines_couvertes }} sem.{% endif %}</span></span>
+            {% if peut_ecrire %}
+            <span class="row-tools">
+              <a class="iconbtn" href="{% url 'paiement_modifier' p.pk %}" aria-label="Modifier le paiement du {{ p.date_paiement|date:'d/m/Y' }}">{% icon "pencil" %}</a>
+              <form method="post" action="{% url 'paiement_supprimer' p.pk %}" data-confirm="Annuler ce paiement de {{ p.montant|fcfa }} F ?">{% csrf_token %}
+                <button type="submit" class="iconbtn" aria-label="Annuler le paiement du {{ p.date_paiement|date:'d/m/Y' }}">{% icon "trash" %}</button></form>
+            </span>
+            {% endif %}
+          </div></li>
+          {% endfor %}
+        </ul>
+        {% else %}<p class="empty">Aucun paiement enregistré</p>{% endif %}
+      </div>
+    </section>
+
+    {% if not cotisation.est_libre %}
+    <section aria-labelledby="t-pauses">
+      <div class="section-head"><h2 id="t-pauses">Pauses individuelles</h2>
+        {% if peut_ecrire and participant.actif %}<a class="link" href="{% url 'exemption_ajouter' participant.pk %}">{% icon "pause" %}Ajouter</a>{% endif %}</div>
+      <div class="panel">
+        {% if exemptions %}
+        <ul class="list">
+          {% for e in exemptions %}
+          <li><div class="row">
+            <span class="row-main"><span class="row-title">{{ e.motif|default:"Pause" }}</span>
+              <span class="row-meta">Du {{ e.date_debut|date:"d/m/Y" }}{% if e.date_fin %} au {{ e.date_fin|date:"d/m/Y" }}{% else %}, en cours{% endif %}</span></span>
+            {% if peut_ecrire and not e.sortie %}
+            <span class="row-tools">
+              {% if not e.date_fin %}<form method="post" action="{% url 'exemption_terminer' e.pk %}">{% csrf_token %}
+                <button type="submit" class="iconbtn" aria-label="Terminer la pause">{% icon "play" %}</button></form>{% endif %}
+              <form method="post" action="{% url 'exemption_supprimer' e.pk %}" data-confirm="Supprimer cette pause ? Les semaines redeviennent dues.">{% csrf_token %}
+                <button type="submit" class="iconbtn" aria-label="Supprimer la pause">{% icon "trash" %}</button></form>
+            </span>
+            {% endif %}
+          </div></li>
+          {% endfor %}
+        </ul>
+        {% else %}<p class="empty">Aucune pause</p>{% endif %}
+      </div>
+    </section>
+    {% endif %}
+
+    {% if peut_ecrire %}
+    <section class="actions" aria-label="Gestion de la fiche">
+      {% if participant.actif %}
+      <form method="post" action="{% url 'participant_desactiver' participant.pk %}" data-confirm="Désactiver {{ participant.nom }} ? Plus aucune semaine ne s'ajoutera, l'historique reste.">{% csrf_token %}
+        <button type="submit" class="btn">Désactiver</button></form>
+      {% else %}
+      <form method="post" action="{% url 'participant_reactiver' participant.pk %}">{% csrf_token %}
+        <button type="submit" class="btn">Réactiver</button></form>
+      {% endif %}
+      {% if not paiements %}
+      <form method="post" action="{% url 'participant_supprimer' participant.pk %}" data-confirm="Supprimer définitivement {{ participant.nom }} ?">{% csrf_token %}
+        <button type="submit" class="btn btn-danger">{% icon "trash" %}Supprimer</button></form>
+      {% endif %}
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

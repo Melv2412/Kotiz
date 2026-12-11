@@ -1,0 +1,59 @@
+{% load cotisation_extras %}<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f5f4">
+  <title>{% block title %}Kotiz{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600&display=swap" rel="stylesheet">
+  <style>{% include "cotisation/_style.css" %}</style>
+</head>
+<body data-theme="{% if cotisation %}{{ cotisation.theme }}{% else %}neutre{% endif %}">
+<a class="skip" href="#contenu">Aller au contenu</a>
+<div class="{% if cotisation %}has-nav{% endif %}">
+  {% if cotisation %}
+  <nav class="side" aria-label="Navigation principale">
+    <div class="brand">Kotiz<small>{{ cotisation.nom }}</small></div>
+    {% include "cotisation/_nav.html" %}
+    <a class="side-end" href="{% url 'cotisations_liste' %}">{% icon "users" %}Toutes les cotisations</a>
+  </nav>
+  {% endif %}
+  <main class="main" id="contenu">
+    <header class="top">
+      {% block retour %}{% endblock %}
+      <div class="top-titles">{% block entete %}{% endblock %}</div>
+      {% block actions %}{% endblock %}
+    </header>
+    {% for message in messages %}<div class="flash {{ message.tags }}" role="status">{{ message }}</div>{% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+{% if cotisation %}<nav class="tabbar" aria-label="Navigation principale">{% include "cotisation/_nav.html" %}</nav>{% endif %}
+<script>
+  document.addEventListener('submit', function (e) {
+    var form = e.target, question = form.dataset.confirm;
+    if (question && !window.confirm(question)) { e.preventDefault(); return; }
+    if (form.method === 'post') setTimeout(function () {
+      form.querySelectorAll('button[type=submit]').forEach(function (b) { b.disabled = true; });
+    }, 0);
+  });
+  window.addEventListener('pageshow', function (e) {
+    if (e.persisted) document.querySelectorAll('button[disabled]').forEach(function (b) { b.disabled = false; });
+  });
+  document.querySelectorAll('[data-copy]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      var source = document.getElementById(button.dataset.copy), label = button.querySelector('span');
+      function done() { label.textContent = 'Copié'; setTimeout(function () { label.textContent = 'Copier'; }, 2000); }
+      function fallback() {
+        source.hidden = false; source.select();
+        if (document.execCommand('copy')) { source.hidden = true; done(); }
+      }
+      if (navigator.clipboard) navigator.clipboard.writeText(source.value).then(done, fallback); else fallback();
+    });
+  });
+</script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

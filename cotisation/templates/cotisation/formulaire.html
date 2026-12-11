@@ -1,0 +1,41 @@
+{% extends 'cotisation/base.html' %}
+{% load cotisation_extras %}
+{% block title %}{{ titre }}{% endblock %}
+{% block retour %}<a class="iconbtn back" href="{{ retour }}" aria-label="Retour">{% icon "back" %}</a>{% endblock %}
+{% block entete %}<h1>{{ titre }}</h1>{% if participant %}<p>{{ participant.nom }}</p>{% elif cotisation %}<p>{{ cotisation.nom }}</p>{% endif %}{% endblock %}
+
+{% block content %}
+<div class="narrow">
+  {% if note %}<p class="hint" style="margin-bottom:16px">{{ note }}</p>{% endif %}
+  <form method="post" class="form panel pad" novalidate{% if form.is_multipart %} enctype="multipart/form-data"{% endif %}>
+    {% csrf_token %}
+    {% for e in form.non_field_errors %}<p class="error" role="alert">{{ e }}</p>{% endfor %}
+    {% for champ in form %}
+      {% include "cotisation/_champ.html" %}
+      {% if champs_type and champ.name == 'type_cotisation' %}<p class="hint" id="aide-type" style="margin-top:-14px"></p>{% endif %}
+      {% if champ.name == 'montant' and montants_rapides %}
+        <div class="chips" style="margin-top:-12px">
+          {% for n, montant in montants_rapides %}<button type="button" class="chip" data-montant="{{ montant }}">{{ n }} sem. · {{ montant|fcfa }} F</button>{% endfor %}
+        </div>
+      {% endif %}
+    {% endfor %}
+    {% if fichier_actuel %}<a class="link" href="{{ fichier_actuel }}" target="_blank" rel="noopener">{% icon "clip" %}Voir le justificatif actuel</a>{% endif %}
+    {% if source and nb_a_reprendre %}
+      <label class="check"><input type="checkbox" name="reprendre" value="1" checked> Reprendre les {{ nb_a_reprendre }} membres actifs de {{ source.nom }}</label>
+    {% endif %}
+    <button type="submit" class="btn btn-primary btn-block">{{ bouton }}</button>
+  </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% include "cotisation/_type_js.html" %}
+<script>
+  document.querySelectorAll('[data-montant]').forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      document.getElementById('id_montant').value = chip.dataset.montant;
+      document.querySelectorAll('[data-montant]').forEach(function (c) { c.setAttribute('aria-pressed', c === chip); });
+    });
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,31 @@
+{% extends 'cotisation/base.html' %}
+{% load cotisation_extras %}
+{% block title %}Dépenses · {{ cotisation.nom }}{% endblock %}
+{% block entete %}<h1>Dépenses</h1><p>{{ total_depense|fcfa }} F dépensés</p>{% endblock %}
+{% block actions %}{% if peut_ecrire %}<a class="btn btn-primary" href="{% url 'depense_ajouter_cotisation' cotisation.pk %}">{% icon "plus" %}Dépense</a>{% endif %}{% endblock %}
+
+{% block content %}
+<div class="panel">
+  {% if depenses %}
+  <ul class="list">
+    {% for d in depenses %}
+    <li><div class="row">
+      <span class="row-main"><span class="row-title">{{ d.description }}</span>
+        <span class="row-meta">{{ d.get_categorie_display }} · {{ d.date|date:"d/m/Y" }}{% if d.justificatif and not is_gestionnaire %} · justificatif joint{% endif %}</span></span>
+      <span class="amount">{{ d.montant|fcfa }} F</span>
+      {% if is_gestionnaire %}
+      <span class="row-tools">
+        {% if d.justificatif %}<a class="iconbtn" href="{% url 'depense_justificatif' d.pk %}" target="_blank" rel="noopener" aria-label="Voir le justificatif de {{ d.description }}">{% icon "clip" %}</a>{% endif %}
+        {% if peut_ecrire %}
+        <a class="iconbtn" href="{% url 'depense_modifier' d.pk %}" aria-label="Modifier {{ d.description }}">{% icon "pencil" %}</a>
+        <form method="post" action="{% url 'depense_supprimer' d.pk %}" data-confirm="Annuler cette dépense de {{ d.montant|fcfa }} F ?">{% csrf_token %}
+          <button type="submit" class="iconbtn" aria-label="Annuler {{ d.description }}">{% icon "trash" %}</button></form>
+        {% endif %}
+      </span>
+      {% endif %}
+    </div></li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="empty">Aucune dépense enregistrée</p>{% endif %}
+</div>
+{% endblock %}

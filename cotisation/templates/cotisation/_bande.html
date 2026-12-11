@@ -1,0 +1,1 @@
+<ul class="bande{% if grande %} bande-grande{% endif %}" aria-hidden="true">{% for case in bande %}<li class="{{ case.etat }}" title="Semaine du {{ case.lundi|date:'d/m/Y' }}"></li>{% endfor %}</ul>

@@ -1,0 +1,10 @@
+{% load cotisation_extras %}
+<a href="{% url 'dashboard_cotisation' cotisation.pk %}"{% if section == 'accueil' %} aria-current="page"{% endif %}>{% icon "home" %}Accueil</a>
+<a href="{% url 'journal_paiements_cotisation' cotisation.pk %}"{% if section == 'paiements' %} aria-current="page"{% endif %}>{% icon "banknote" %}Paiements</a>
+<a href="{% url 'depenses_cotisation' cotisation.pk %}"{% if section == 'depenses' %} aria-current="page"{% endif %}>{% icon "receipt" %}Dépenses</a>
+<a href="{% url 'caisse_cotisation' cotisation.pk %}"{% if section == 'caisse' %} aria-current="page"{% endif %}>{% icon "wallet" %}Caisse</a>
+{% if is_gestionnaire %}
+<a href="{% url 'cotisation_reglages' cotisation.pk %}"{% if section == 'reglages' %} aria-current="page"{% endif %}>{% icon "sliders" %}Réglages</a>
+{% else %}
+<a href="{% url 'cotisation_acces' cotisation.pk %}">{% icon "lock" %}Gérer</a>
+{% endif %}

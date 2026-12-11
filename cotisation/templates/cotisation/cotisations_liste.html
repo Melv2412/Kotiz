@@ -1,0 +1,43 @@
+{% extends 'cotisation/base.html' %}
+{% load cotisation_extras %}
+{% block title %}Cotisations · Kotiz{% endblock %}
+{% block entete %}<h1>Kotiz</h1><p>Vos cotisations et caisses</p>{% endblock %}
+
+{% block content %}
+<div class="narrow stack">
+  <section aria-labelledby="t-ouvertes">
+    <div class="section-head"><h2 id="t-ouvertes">En cours</h2></div>
+    <div class="panel">
+      {% if ouvertes %}
+      <ul class="list">
+        {% for c in ouvertes %}
+        <li><a class="row" href="{% url 'cotisation_acces' c.pk %}">
+          <span class="row-main"><span class="row-title">{{ c.nom }}</span>
+            <span class="row-meta">{% if c.est_libre %}Libre{% else %}{{ c.montant_hebdo|fcfa }} F par semaine{% endif %} · {{ c.participants.all|length }} membre{{ c.participants.all|length|pluralize }}</span></span>
+          {% icon "next" %}
+        </a></li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="empty">Aucune cotisation en cours</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <a class="btn btn-primary btn-block" href="{% url 'cotisation_creer' %}">{% icon "plus" %}Nouvelle cotisation</a>
+
+  {% if cloturees %}
+  <section aria-labelledby="t-cloturees">
+    <div class="section-head"><h2 id="t-cloturees">Clôturées</h2></div>
+    <ul class="list panel">
+      {% for c in cloturees %}
+      <li><a class="row" href="{% url 'cotisation_acces' c.pk %}">
+        <span class="row-main"><span class="row-title">{{ c.nom }}</span><span class="row-meta">Clôturée le {{ c.cloturee_le|date:"d/m/Y" }}</span></span>
+        {% icon "next" %}
+      </a></li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,145 @@
+{% extends 'cotisation/base.html' %}
+{% load cotisation_extras %}
+{% block title %}Caisse · {{ cotisation.nom }}{% endblock %}
+{% block entete %}<h1>Caisse</h1><p>{{ cotisation.nom }}</p>{% endblock %}
+
+{% block content %}
+<div class="cols">
+  <div class="aside stack eclate">
+    <section class="board" aria-label="Solde">
+      {% include "cotisation/_court.html" %}
+      <p class="board-label">Solde</p>
+      <p class="board-figure">{{ solde|fcfa }}<small>F</small></p>
+      <dl class="board-stats" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+        <div><dt>Entrées</dt><dd>{{ total_entre|fcfa }}</dd></div>
+        <div><dt>Sorties</dt><dd>{{ total_depense|fcfa }}</dd></div>
+      </dl>
+    </section>
+
+    {% if is_gestionnaire %}
+    <section class="apres" aria-labelledby="t-exports">
+      <div class="section-head"><h2 id="t-exports">Rapports</h2></div>
+      <div class="panel pad">
+        <form method="get" action="{% url 'export_caisse_pdf_cotisation' cotisation.pk %}" class="form">
+          <div class="field"><label for="date_debut">Du (facultatif)</label><input type="date" id="date_debut" name="date_debut"></div>
+          <div class="field"><label for="date_fin">Au (facultatif)</label><input type="date" id="date_fin" name="date_fin"></div>
+          <button type="submit" class="btn btn-block">{% icon "download" %}Caisse en PDF</button>
+        </form>
+        <div><a class="link" href="{% url 'export_mouvements_pdf_cotisation' cotisation.pk %}">{% icon "download" %}Tous les mouvements (PDF)</a></div>
+        <div><a class="link" href="{% url 'export_journal_csv' cotisation.pk %}">{% icon "download" %}Journal (CSV)</a></div>
+      </div>
+    </section>
+    {% endif %}
+  </div>
+
+  <div class="body stack">
+    <section aria-labelledby="t-evolution">
+      <div class="section-head"><h2 id="t-evolution">Solde par semaine</h2></div>
+      <div class="panel">
+        {% if evolution %}
+        <div class="chart" id="graphique"></div>
+        <details class="pad" style="padding-top:0">
+          <summary>Voir les chiffres</summary>
+          <table>
+            <thead><tr><th scope="col">Semaine du</th><th scope="col">Entrées</th><th scope="col">Sorties</th><th scope="col">Solde</th></tr></thead>
+            <tbody>{% for p in evolution reversed %}<tr><td>{{ p.semaine }}</td><td>{{ p.entrees|fcfa }}</td><td>{{ p.sorties|fcfa }}</td><td>{{ p.solde|fcfa }}</td></tr>{% endfor %}</tbody>
+          </table>
+        </details>
+        {% else %}<p class="empty">La courbe apparaîtra au premier mouvement</p>{% endif %}
+      </div>
+    </section>
+
+    {% if categories %}
+    <section aria-labelledby="t-categories">
+      <div class="section-head"><h2 id="t-categories">Dépenses par catégorie</h2></div>
+      <ul class="list panel">
+        {% for c in categories %}
+        <li class="pad">
+          <div style="display:flex;justify-content:space-between;gap:12px"><span>{{ c.libelle }}</span><span class="amount">{{ c.total|fcfa }} F</span></div>
+          <div class="bar" aria-hidden="true"><i style="width:{{ c.pct }}%"></i></div>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+  </div>
+</div>
+{{ evolution|json_script:"donnees-evolution" }}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  (function () {
+    var zone = document.getElementById('graphique');
+    if (!zone) return;
+    var data = JSON.parse(document.getElementById('donnees-evolution').textContent);
+    var NS = 'http://www.w3.org/2000/svg';
+    function f(n) { return n.toLocaleString('fr-FR'); }
+    function pas(brut) {
+      var p = Math.pow(10, Math.floor(Math.log10(brut))), r = brut / p;
+      return (r <= 1 ? 1 : r <= 2 ? 2 : r <= 5 ? 5 : 10) * p;
+    }
+    function dessiner() {
+      zone.textContent = '';
+      var W = zone.clientWidth - 32, H = 220, G = 56, D = 8, T = 12, B = 24;
+      var soldes = data.map(function (d) { return d.solde; });
+      var bas = Math.min(0, Math.min.apply(null, soldes)), haut = Math.max(0, Math.max.apply(null, soldes));
+      var e = pas(((haut - bas) || 1000) / 3);
+      bas = Math.floor(bas / e) * e; haut = Math.ceil(haut / e) * e || e;
+      function x(i) { return data.length === 1 ? (G + W - D) / 2 : G + i * (W - G - D) / (data.length - 1); }
+      function y(v) { return T + (haut - v) * (H - T - B) / (haut - bas); }
+      function el(nom, attrs, parent, texte) {
+        var n = document.createElementNS(NS, nom);
+        for (var k in attrs) n.setAttribute(k, attrs[k]);
+        if (texte) n.textContent = texte;
+        parent.appendChild(n); return n;
+      }
+      var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, tabindex: 0, role: 'img',
+        'aria-label': 'Solde de la caisse par semaine, ' + f(soldes[soldes.length - 1]) + ' F la dernière semaine. Flèches pour parcourir.' }, zone);
+      for (var v = bas; v <= haut; v += e) {
+        el('line', { class: 'grid', x1: G, x2: W - D, y1: y(v), y2: y(v) }, svg);
+        el('text', { class: 'axis', x: G - 8, y: y(v) + 4, 'text-anchor': 'end' }, svg, f(v));
+      }
+      el('text', { class: 'axis', x: x(0), y: H - 4, 'text-anchor': data.length === 1 ? 'middle' : 'start' }, svg, data[0].semaine);
+      if (data.length > 1) el('text', { class: 'axis', x: W - D, y: H - 4, 'text-anchor': 'end' }, svg, data[data.length - 1].semaine);
+      el('path', { class: 'line', d: data.map(function (d, i) { return (i ? 'L' : 'M') + x(i) + ' ' + y(d.solde); }).join('') }, svg);
+      var dernier = data.length - 1;
+      el('circle', { class: 'dot', cx: x(dernier), cy: y(data[dernier].solde), r: 5 }, svg);
+      var croix = el('line', { class: 'cross', y1: T, y2: H - B, visibility: 'hidden' }, svg);
+      var point = el('circle', { class: 'dot', r: 5, visibility: 'hidden' }, svg);
+      var bulle = document.createElement('div');
+      bulle.className = 'tooltip'; bulle.hidden = true; zone.appendChild(bulle);
+      var courant = dernier;
+      function montrer(i) {
+        courant = Math.max(0, Math.min(dernier, i));
+        var d = data[courant];
+        croix.setAttribute('x1', x(courant)); croix.setAttribute('x2', x(courant)); croix.setAttribute('visibility', 'visible');
+        point.setAttribute('cx', x(courant)); point.setAttribute('cy', y(d.solde)); point.setAttribute('visibility', 'visible');
+        bulle.textContent = '';
+        ['Semaine du ' + d.semaine, 'Solde ' + f(d.solde) + ' F', 'Entrées ' + f(d.entrees) + ' · Sorties ' + f(d.sorties)].forEach(function (t) {
+          var ligne = document.createElement('div'); ligne.textContent = t; bulle.appendChild(ligne);
+        });
+        bulle.hidden = false;
+        var demi = bulle.offsetWidth / 2;
+        bulle.style.left = Math.max(demi + 8, Math.min(zone.clientWidth - demi - 8, x(courant) + 16)) + 'px';
+      }
+      function cacher() { bulle.hidden = true; croix.setAttribute('visibility', 'hidden'); point.setAttribute('visibility', 'hidden'); }
+      function depuis(ev) {
+        var r = svg.getBoundingClientRect();
+        montrer(Math.round((ev.clientX - r.left - G) / ((r.width - G - D) / (dernier || 1))));
+      }
+      svg.addEventListener('pointermove', depuis);
+      svg.addEventListener('pointerdown', depuis);
+      svg.addEventListener('pointerleave', cacher);
+      svg.addEventListener('blur', cacher);
+      svg.addEventListener('keydown', function (ev) {
+        if (ev.key === 'ArrowLeft') { ev.preventDefault(); montrer(courant - 1); }
+        if (ev.key === 'ArrowRight') { ev.preventDefault(); montrer(courant + 1); }
+      });
+    }
+    dessiner();
+    var attente;
+    window.addEventListener('resize', function () { clearTimeout(attente); attente = setTimeout(dessiner, 150); });
+  })();
+</script>
+{% endblock %}

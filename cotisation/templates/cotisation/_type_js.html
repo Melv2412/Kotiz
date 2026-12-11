@@ -1,0 +1,16 @@
+<script>
+  (function () {
+    var radios = document.querySelectorAll('input[name=type_cotisation]');
+    if (!radios.length) return;
+    function maj() {
+      var choisi = document.querySelector('input[name=type_cotisation]:checked');
+      var libre = choisi && choisi.value === 'libre';
+      ['grp-date_depart', 'grp-montant_hebdo'].forEach(function (id) { document.getElementById(id).hidden = libre; });
+      document.getElementById('aide-type').textContent = libre
+        ? 'Chacun verse ce qu’il veut, quand il veut. Aucun retard.'
+        : 'Un montant dû chaque semaine, avec suivi des retards.';
+    }
+    radios.forEach(function (r) { r.addEventListener('change', maj); });
+    maj();
+  })();
+</script>

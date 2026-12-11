@@ -1,0 +1,38 @@
+{% extends 'cotisation/base.html' %}
+{% load cotisation_extras %}
+{% block title %}Paiements · {{ cotisation.nom }}{% endblock %}
+{% block entete %}<h1>Paiements</h1><p>{{ total_paiements|fcfa }} F reçus</p>{% endblock %}
+{% block actions %}{% if peut_ecrire %}<a class="btn btn-primary" href="{% url 'paiement_ajouter_cotisation' cotisation.pk %}">{% icon "plus" %}Paiement</a>{% endif %}{% endblock %}
+
+{% block content %}
+<div class="stack">
+  {% if is_gestionnaire %}
+  <div style="margin-bottom:-16px"><a class="link" href="{% url 'export_journal_csv' cotisation.pk %}">{% icon "download" %}Journal pour Excel (CSV)</a></div>
+  {% endif %}
+  {% regroup paiements by date_paiement|date:"F Y" as mois %}
+  {% for m in mois %}
+  <section>
+    <div class="section-head"><h2>{{ m.grouper|capfirst }}</h2></div>
+    <ul class="list panel">
+      {% for p in m.list %}
+      <li><div class="row">
+        <span class="row-main"><a class="row-title" href="{% url 'participant_detail' p.participant.pk %}">{{ p.participant.nom }}</a>
+          <span class="row-meta">{{ p.date_paiement|date:"l j"|capfirst }}</span></span>
+        <span class="amount">{{ p.montant|fcfa }} F</span>
+        {% if peut_ecrire %}
+        <span class="row-tools">
+          <a class="iconbtn" href="{% url 'paiement_modifier' p.pk %}" aria-label="Modifier le paiement de {{ p.participant.nom }}">{% icon "pencil" %}</a>
+          <form method="post" action="{% url 'paiement_supprimer' p.pk %}" data-confirm="Annuler le paiement de {{ p.montant|fcfa }} F de {{ p.participant.nom }} ?">{% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.path }}">
+            <button type="submit" class="iconbtn" aria-label="Annuler le paiement de {{ p.participant.nom }}">{% icon "trash" %}</button></form>
+        </span>
+        {% endif %}
+      </div></li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% empty %}
+  <p class="panel empty">Aucun paiement enregistré</p>
+  {% endfor %}
+</div>
+{% endblock %}
