@@ -90,7 +90,7 @@ class CotisationForm(forms.ModelForm):
                     "Le type ne peut plus changer : des paiements sont enregistrés.")
 
     def clean_theme(self):
-        # Un envoi sans thème garde celui de la cotisation (ou Basket à la création).
+        # Un envoi sans thème garde celui de la cotisation (ou Neutre à la création).
         return self.cleaned_data.get('theme') or self.instance.theme or Cotisation._meta.get_field('theme').default
 
     def clean_montant_hebdo(self):

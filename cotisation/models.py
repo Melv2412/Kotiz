@@ -56,7 +56,7 @@ class Cotisation(models.Model):
 
     nom = models.CharField(max_length=100)
     type_cotisation = models.CharField(max_length=10, choices=TYPE_CHOICES, default=TYPE_FIXE)
-    theme = models.CharField(max_length=20, choices=THEMES, default='basket')
+    theme = models.CharField(max_length=20, choices=THEMES, default='neutre')
     date_depart = models.DateField(default=date.today)
     montant_hebdo = models.PositiveIntegerField(default=500)
     # Les deux codes sont stockés hachés (voir save()).
@@ -327,10 +327,10 @@ def chemin_justificatif(instance, nom_fichier):
 
 class Depense(models.Model):
     CATEGORIES = [
-        ('terrain', 'Terrain'),
+        ('terrain', 'Lieu'),
         ('equipement', 'Équipement'),
         ('transport', 'Transport'),
-        ('tournoi', 'Match et tournoi'),
+        ('tournoi', 'Événement'),
         ('autre', 'Autre'),
     ]
 

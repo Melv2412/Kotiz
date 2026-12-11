@@ -341,7 +341,7 @@ def participant_desactiver(request, pk):
         with transaction.atomic():
             participant.actif = False
             participant.save(update_fields=['actif'])
-            Exemption.objects.create(participant=participant, motif="Parti de l'équipe", sortie=True)
+            Exemption.objects.create(participant=participant, motif="A quitté le groupe", sortie=True)
         journaliser(request, cotisation, f"{participant.nom} désactivé")
         messages.success(request, f"{participant.nom} ne doit plus de nouvelles semaines.")
     return redirect('participant_detail', pk=participant.pk)
@@ -358,7 +358,7 @@ def participant_reactiver(request, pk):
             participant.save(update_fields=['actif'])
             participant.exemptions.filter(sortie=True, date_fin__isnull=True).update(date_fin=date.today())
         journaliser(request, cotisation, f"{participant.nom} réactivé")
-        messages.success(request, f"{participant.nom} est de retour dans l'équipe.")
+        messages.success(request, f"{participant.nom} a rejoint le groupe à nouveau.")
     return redirect('participant_detail', pk=participant.pk)
 
 
