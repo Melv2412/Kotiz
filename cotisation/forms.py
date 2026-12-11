@@ -1,6 +1,7 @@
 from datetime import date
 
 from django import forms
+from django.db import transaction
 
 from .models import Cotisation, Depense, Exemption, Paiement, Participant
 
@@ -39,6 +40,9 @@ class CotisationForm(forms.ModelForm):
         help_text="Demandé pour consulter la cotisation. Sans code, toute personne qui a le lien peut la lire.",
     )
     retirer_code_membre = forms.BooleanField(label="Retirer le code membre", required=False)
+    corriger_montant = forms.BooleanField(
+        label="Le montant était faux : recalculer aussi les semaines passées", required=False,
+    )
 
     class Meta:
         model = Cotisation
@@ -61,6 +65,10 @@ class CotisationForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.creation = self.instance.pk is None
+        # Lu avant la validation, qui écrit les nouvelles valeurs dans l'instance.
+        self.ancien_montant = self.instance.montant_hebdo
+        self.etait_fixe = not self.instance.est_libre
+        self.nouveau_tarif_le = None  # renseigné par save() si le tarif change à une date
         self.fields['theme'].required = False
         # Obligatoires seulement en cotisation fixe : clean() les contrôle selon le type.
         self.fields['date_depart'].required = False
@@ -69,6 +77,7 @@ class CotisationForm(forms.ModelForm):
             self.fields['nouveau_pin'].required = True
             self.fields['nouveau_pin'].help_text = "4 caractères minimum. À partager seulement avec les gestionnaires."
             del self.fields['retirer_code_membre']
+            del self.fields['corriger_montant']
         else:
             self.fields['nouveau_pin'].label = "Nouveau code PIN"
             self.fields['nouveau_pin'].help_text = "Laisser vide pour garder le code actuel."
@@ -115,8 +124,18 @@ class CotisationForm(forms.ModelForm):
         elif self.cleaned_data.get('nouveau_code_membre'):
             cotisation.code_membre = self.cleaned_data['nouveau_code_membre']
         if commit:
-            cotisation.save()
+            with transaction.atomic():
+                cotisation.save()
+                self._appliquer_tarif(cotisation)
         return cotisation
+
+    def _appliquer_tarif(self, cotisation):
+        if self.creation or cotisation.est_libre:
+            return
+        if self.cleaned_data.get('corriger_montant'):
+            cotisation.corriger_tarif()
+        elif self.etait_fixe and cotisation.montant_hebdo != self.ancien_montant:
+            self.nouveau_tarif_le = cotisation.conserver_tarif(self.ancien_montant)
 
 
 class _MontantPositif:

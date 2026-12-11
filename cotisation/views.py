@@ -174,9 +174,12 @@ def cotisation_reglages(request, c_pk):
             champs = [form.fields[n].label.replace(' (facultatif)', '') for n in form.changed_data]
             form.save()
             acces.ouvrir_gestion(request, cotisation, request.session.get(f'auteur_{cotisation.pk}', ''))
+            effet = form.nouveau_tarif_le
             if champs:
-                journaliser(request, cotisation, "Réglages modifiés : " + ", ".join(champs))
-            messages.success(request, "Réglages enregistrés.")
+                detail = f" (nouveau montant à partir du {effet:%d/%m/%Y})" if effet else ""
+                journaliser(request, cotisation, "Réglages modifiés : " + ", ".join(champs) + detail)
+            messages.success(request, "Réglages enregistrés." + (
+                f" Le nouveau montant s'applique à partir du {effet:%d/%m/%Y}." if effet else ""))
             return redirect('cotisation_reglages', c_pk=cotisation.pk)
         cotisation.refresh_from_db()
     else:

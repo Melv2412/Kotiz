@@ -114,6 +114,33 @@ class Cotisation(models.Model):
         numero = (lundi - lundi_de(self.date_depart)).days // 7 + 1
         return numero, lundi, lundi + timedelta(days=6)
 
+    def tarif(self, lundi):
+        """Montant dû pour la semaine qui commence ce lundi."""
+        # Mis en cache : appelé pour chaque semaine de chaque participant.
+        if not hasattr(self, '_anciens_tarifs'):
+            self._anciens_tarifs = [(t.jusqu_au, t.montant) for t in self.anciens_tarifs.all()]
+        for jusqu_au, montant in self._anciens_tarifs:
+            if lundi < jusqu_au:
+                return montant
+        return self.montant_hebdo
+
+    def conserver_tarif(self, ancien_montant):
+        """Après un changement de montant : jusqu'à la semaine en cours incluse, l'ancien reste dû.
+
+        Retourne le lundi à partir duquel le nouveau montant s'applique.
+        """
+        effet = lundi_de(date.today()) + SEMAINE
+        # Second changement dans la même semaine : le montant intermédiaire n'a jamais couru.
+        if not self.anciens_tarifs.filter(jusqu_au__gte=effet).exists():
+            AncienTarif.objects.create(cotisation=self, jusqu_au=effet, montant=ancien_montant)
+        self.__dict__.pop('_anciens_tarifs', None)
+        return effet
+
+    def corriger_tarif(self):
+        """Montant saisi par erreur : le montant actuel vaut pour toutes les semaines."""
+        self.anciens_tarifs.all().delete()
+        self.__dict__.pop('_anciens_tarifs', None)
+
     def pause_active(self):
         return self.pauses.filter(date_fin__isnull=True).first()
 
@@ -125,6 +152,19 @@ class Cotisation(models.Model):
         if not hasattr(self, '_lundis_en_pause'):
             self._lundis_en_pause = _semaines_couvertes_par(self.pauses.all(), self.date_reference())
         return self._lundis_en_pause
+
+
+class AncienTarif(models.Model):
+    """Montant hebdomadaire des semaines antérieures à un changement de tarif."""
+    cotisation = models.ForeignKey(Cotisation, on_delete=models.CASCADE, related_name='anciens_tarifs')
+    jusqu_au = models.DateField()  # lundi du premier changement : exclu
+    montant = models.PositiveIntegerField()
+
+    class Meta:
+        ordering = ['jusqu_au']
+
+    def __str__(self):
+        return f"{self.montant} F avant le {self.jusqu_au:%d/%m/%Y}"
 
 
 class Participant(models.Model):
@@ -153,12 +193,6 @@ class Participant(models.Model):
     def _sans_echeance(self):
         return self.cotisation is None or self.cotisation.est_libre
 
-    def semaines_payees(self):
-        if self._sans_echeance:
-            return 0
-        hebdo = self.montant_hebdo()
-        return self.total_paye() // hebdo if hebdo > 0 else 0
-
     def semaines_neutralisees(self):
         reference = self.cotisation.date_reference()
         return self.cotisation.lundis_en_pause(), _semaines_couvertes_par(self.exemptions.all(), reference)
@@ -169,27 +203,49 @@ class Participant(models.Model):
         pauses, exemptions = self.semaines_neutralisees()
         return sum(1 for s in self.cotisation.semaines_ecoulees() if s not in pauses and s not in exemptions)
 
-    def bande_semaines(self):
-        """Une case par semaine : payee, retard, pause, exempt, puis les semaines payées d'avance."""
-        if self._sans_echeance:
-            return []
+    def _imputation(self):
+        """Impute le total payé sur les semaines, de la plus ancienne à la plus récente.
+
+        Retourne (semaines écoulées avec leur état, semaines payées d'avance).
+        """
         pauses, exemptions = self.semaines_neutralisees()
-        credit = self.semaines_payees()
+        credit = self.total_paye()
+        a_decouvert = False
         cases = []
         for lundi in self.cotisation.semaines_ecoulees():
             if lundi in pauses:
                 etat = 'pause'
             elif lundi in exemptions:
                 etat = 'exempt'
-            elif credit > 0:
-                etat = 'payee'
-                credit -= 1
             else:
-                etat = 'retard'
+                prix = self.cotisation.tarif(lundi)
+                # Après une semaine impayée, aucune semaine plus récente n'est réglée avant elle.
+                if not a_decouvert and credit >= prix:
+                    etat = 'payee'
+                    credit -= prix
+                else:
+                    etat = 'retard'
+                    a_decouvert = True
             cases.append({'lundi': lundi, 'etat': etat})
+        # Les semaines à venir sont toutes au montant actuel.
+        hebdo = self.montant_hebdo()
+        avance = credit // hebdo if hebdo > 0 and not a_decouvert else 0
+        return cases, avance
+
+    def semaines_payees(self):
+        if self._sans_echeance:
+            return 0
+        cases, avance = self._imputation()
+        return sum(1 for c in cases if c['etat'] == 'payee') + avance
+
+    def bande_semaines(self):
+        """Une case par semaine : payee, retard, pause, exempt, puis les semaines payées d'avance."""
+        if self._sans_echeance:
+            return []
+        cases, avance = self._imputation()
         suivant = lundi_de(self.cotisation.date_reference())
         suivant = max(suivant + SEMAINE, lundi_de(self.cotisation.date_depart))
-        for _ in range(min(credit, 52)):
+        for _ in range(min(avance, 52)):
             cases.append({'lundi': suivant, 'etat': 'avance'})
             suivant += SEMAINE
         return cases
@@ -207,8 +263,11 @@ class Participant(models.Model):
         return ('jour', 0)
 
     def montant_du(self):
-        code, n = self.statut()
-        return n * self.montant_hebdo() if code == 'retard' else 0
+        """Somme des semaines impayées, chacune à son tarif."""
+        if self._sans_echeance:
+            return 0
+        cases, _ = self._imputation()
+        return sum(self.cotisation.tarif(c['lundi']) for c in cases if c['etat'] == 'retard')
 
 
 class Exemption(models.Model):
@@ -242,7 +301,9 @@ class Paiement(models.Model):
         cotisation = self.participant.cotisation
         if cotisation and cotisation.est_libre:
             return None
-        hebdo = self.participant.montant_hebdo()
+        # Au tarif en vigueur le jour du paiement.
+        hebdo = (cotisation.tarif(lundi_de(self.date_paiement)) if cotisation
+                 else self.participant.montant_hebdo())
         return self.montant // hebdo if hebdo > 0 else 0
 
 

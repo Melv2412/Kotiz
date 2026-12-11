@@ -8,7 +8,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from .forms import CotisationForm
-from .models import Action, Cotisation, Depense, Exemption, Paiement, Participant, PauseGlobale
+from .models import Action, AncienTarif, Cotisation, Depense, Exemption, Paiement, Participant, PauseGlobale
 from .services import bande_resumee, numero_whatsapp
 
 
@@ -288,6 +288,53 @@ class FonctionsTests(Base):
         Depense.objects.create(cotisation=self.c, montant=300, description="Eau", date=il_y_a(1))
         r = self.client.get(reverse('caisse_cotisation', args=[self.c.pk]))
         self.assertEqual([x['solde'] for x in r.context['evolution']], [1000, 700, 700])
+
+
+class ChangementDeTarifTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.connecter()
+        Paiement.objects.create(participant=self.p, montant=2000)  # à jour : 4 semaines à 500
+
+    def regler(self, montant, **extra):
+        return self.client.post(reverse('cotisation_reglages', args=[self.c.pk]), {
+            'nom': 'Saison', 'type_cotisation': 'fixe', 'date_depart': il_y_a(3).isoformat(),
+            'montant_hebdo': montant, **extra})
+
+    def test_les_semaines_passees_gardent_leur_prix(self):
+        self.regler(1000)
+        self.assertEqual(self.frais().statut(), ('jour', 0))
+        self.assertEqual(self.frais().montant_du(), 0)
+        tarif = AncienTarif.objects.get()
+        self.assertEqual((tarif.jusqu_au, tarif.montant), (il_y_a(-1), 500))
+
+    def test_dette_ancienne_au_prix_ancien(self):
+        Paiement.objects.update(montant=1000)
+        self.regler(1000)
+        self.assertEqual(self.frais().statut(), ('retard', 2))
+        self.assertEqual(self.frais().montant_du(), 1000)
+
+    def test_avance_au_nouveau_prix(self):
+        Paiement.objects.update(montant=4000)  # 4 semaines écoulées + 2 000 F d'avance
+        self.regler(1000)
+        self.assertEqual(self.frais().statut(), ('avance', 2))
+
+    def test_plusieurs_tarifs(self):
+        AncienTarif.objects.create(cotisation=self.c, jusqu_au=il_y_a(1), montant=200)
+        Paiement.objects.update(montant=900)  # 200 + 200 + 500
+        self.assertEqual(self.frais().statut(), ('retard', 1))
+        self.assertEqual(self.frais().montant_du(), 500)
+
+    def test_deux_changements_la_meme_semaine(self):
+        self.regler(1000)
+        self.regler(700)
+        self.assertEqual(list(AncienTarif.objects.values_list('montant', flat=True)), [500])
+
+    def test_correction_d_erreur(self):
+        self.regler(1000)
+        self.regler(1000, corriger_montant='on')
+        self.assertFalse(AncienTarif.objects.exists())
+        self.assertEqual(self.frais().statut(), ('retard', 2))
 
 
 class CotisationLibreTests(Base):

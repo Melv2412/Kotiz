@@ -58,7 +58,7 @@
           {% include "cotisation/_champ.html" %}
           {% if champ.name == 'type_cotisation' %}<p class="hint" id="aide-type" style="margin-top:-14px"></p>{% endif %}
         {% endfor %}
-        <p class="hint">Changer le montant, le type ou la première semaine recalcule les retards depuis le début.</p>
+        <p class="hint">Un nouveau montant s'applique à partir de lundi prochain. Changer le type ou la première semaine recalcule les retards depuis le début.</p>
         <button type="submit" class="btn btn-primary btn-block">Enregistrer</button>
       </form>
       {% endif %}
