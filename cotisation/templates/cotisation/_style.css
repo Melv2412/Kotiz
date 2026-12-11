@@ -129,6 +129,7 @@ fieldset.field{border:0}
 .seg input:checked+span{background:var(--surface);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.1)}
 .seg input:focus-visible+span{outline:2px solid var(--accent)}
 .seg input:disabled+span{cursor:default;opacity:.55}
+.brand .logo{display:inline-block;vertical-align:-5px;margin-right:8px}
 .check,.field label.check{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;margin:0}
 .check input{width:20px;height:20px;accent-color:var(--accent)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}

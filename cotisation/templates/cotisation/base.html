@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f5f5f4">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%226%22%20fill%3D%22%23334155%22/%3E%3Cpath%20d%3D%22M8%206v12M17%206%209%2012l8%206%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%222.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E">
   <title>{% block title %}Kotiz{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -15,7 +16,7 @@
 <div class="{% if cotisation %}has-nav{% endif %}">
   {% if cotisation %}
   <nav class="side" aria-label="Navigation principale">
-    <div class="brand">Kotiz<small>{{ cotisation.nom }}</small></div>
+    <div class="brand"><svg class="logo" aria-hidden="true" width="22" height="22" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#334155"/><path d="M8 6v12M17 6 9 12l8 6" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Kotiz<small>{{ cotisation.nom }}</small></div>
     {% include "cotisation/_nav.html" %}
     <a class="side-end" href="{% url 'cotisations_liste' %}">{% icon "users" %}Toutes les cotisations</a>
   </nav>
