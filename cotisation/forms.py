@@ -83,6 +83,11 @@ class CotisationForm(forms.ModelForm):
             self.fields['nouveau_pin'].help_text = "Laisser vide pour garder le code actuel."
             if not self.instance.code_membre:
                 del self.fields['retirer_code_membre']
+            if Paiement.objects.filter(participant__cotisation=self.instance).exists():
+                # disabled : Django ignore aussi toute valeur envoyée, pas seulement à l'écran.
+                self.fields['type_cotisation'].disabled = True
+                self.fields['type_cotisation'].help_text = (
+                    "Le type ne peut plus changer : des paiements sont enregistrés.")
 
     def clean_theme(self):
         # Un envoi sans thème garde celui de la cotisation (ou Basket à la création).

@@ -3,6 +3,7 @@
   <legend>{{ champ.label }}</legend>
   <div class="seg">{% for choix in champ %}<label>{{ choix.tag }}<span>{{ choix.choice_label }}</span></label>{% endfor %}</div>
   {% for e in champ.errors %}<p class="error" role="alert">{{ e }}</p>{% endfor %}
+  {% if champ.help_text %}<p class="hint">{{ champ.help_text }}</p>{% endif %}
 </fieldset>
 {% elif champ.widget_type == 'checkbox' %}
 <div class="field" id="grp-{{ champ.name }}"><label class="check">{{ champ }} {{ champ.label }}</label></div>

@@ -337,6 +337,26 @@ class ChangementDeTarifTests(Base):
         self.assertEqual(self.frais().statut(), ('retard', 2))
 
 
+class TypeVerrouilleTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.connecter()
+        self.url = reverse('cotisation_reglages', args=[self.c.pk])
+
+    def passer_en_libre(self):
+        self.client.post(self.url, {'nom': 'Saison', 'type_cotisation': 'libre'})
+        self.c.refresh_from_db()
+        return self.c.type_cotisation
+
+    def test_modifiable_sans_paiement(self):
+        self.assertEqual(self.passer_en_libre(), 'libre')
+
+    def test_verrouille_apres_un_paiement(self):
+        Paiement.objects.create(participant=self.p, montant=500)
+        self.assertContains(self.client.get(self.url), "Le type ne peut plus changer")
+        self.assertEqual(self.passer_en_libre(), 'fixe')
+
+
 class CotisationLibreTests(Base):
     def setUp(self):
         super().setUp()
