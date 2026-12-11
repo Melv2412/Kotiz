@@ -48,7 +48,7 @@ class CotisationForm(forms.ModelForm):
         model = Cotisation
         fields = ['nom', 'type_cotisation', 'theme', 'date_depart', 'montant_hebdo']
         widgets = {
-            'nom': forms.TextInput(attrs={'placeholder': 'Saison 2027'}),
+            'nom': forms.TextInput(attrs={'placeholder': 'Période 2027'}),
             'type_cotisation': forms.RadioSelect,
             'theme': forms.Select,
             'date_depart': _date_widget(),

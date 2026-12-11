@@ -30,7 +30,7 @@ Les valeurs sont définies dans `cotisation/templates/cotisation/_style.css`.
 | Hachurée | pause générale ou individuelle |
 | Pleine, verte | semaine payée d'avance |
 
-Sur la liste des membres, une pause de plusieurs semaines tient dans une seule case et seules les 14 dernières cases sont affichées. La fiche d'un joueur montre toute la saison.
+Sur la liste des membres, une pause de plusieurs semaines tient dans une seule case et seules les 14 dernières cases sont affichées. La fiche d'un membre montre toute la période.
 
 ## Typographie
 

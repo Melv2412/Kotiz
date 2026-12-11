@@ -51,8 +51,8 @@
 
   <div class="body stack">
     {% if bande %}
-    <section aria-labelledby="t-saison">
-      <div class="section-head"><h2 id="t-saison">Saison</h2><span class="hint">depuis le {{ cotisation.date_depart|date:"d/m/Y" }}</span></div>
+    <section aria-labelledby="t-periode">
+      <div class="section-head"><h2 id="t-periode">Période</h2><span class="hint">depuis le {{ cotisation.date_depart|date:"d/m/Y" }}</span></div>
       <div class="panel pad">
         {% include "cotisation/_bande.html" with grande=True %}
         <p class="sr">{{ semaines_payees }} semaines payées, {{ semaines_dues }} dues à ce jour</p>

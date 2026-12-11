@@ -24,7 +24,7 @@ class Base(TestCase):
     def setUp(self):
         cache.clear()
         # Démarrage il y a exactement 3 semaines : 4 semaines dues, la courante incluse.
-        self.c = Cotisation.objects.create(nom="Saison", date_depart=il_y_a(3), montant_hebdo=500, pin_code="4321")
+        self.c = Cotisation.objects.create(nom="Période", date_depart=il_y_a(3), montant_hebdo=500, pin_code="4321")
         self.p = Participant.objects.create(nom="Awa Diallo", cotisation=self.c, telephone="0701020304")
 
     def connecter(self, cotisation=None, pin="4321", **extra):
@@ -218,16 +218,16 @@ class FonctionsTests(Base):
         self.assertIn("2 000 F", r.context['message_relance'])
         self.assertEqual(numero_whatsapp('+33 6 12 34 56 78'), '33612345678')
 
-    def test_cloture_bloque_les_ecritures_puis_nouvelle_saison(self):
+    def test_cloture_bloque_les_ecritures_puis_nouvelle_periode(self):
         self.client.post(reverse('cotisation_cloturer', args=[self.c.pk]))
         self.client.post(reverse('paiement_participant', args=[self.p.pk]), {
             'montant': 500, 'date_paiement': date.today().isoformat()})
         self.assertFalse(Paiement.objects.exists())
         Participant.objects.create(nom="Parti", cotisation=self.c, actif=False)
         self.client.post(reverse('cotisation_creer') + f'?depuis={self.c.pk}', {
-            'nom': 'Saison 2', 'type_cotisation': 'fixe', 'date_depart': date.today().isoformat(),
+            'nom': 'Période 2', 'type_cotisation': 'fixe', 'date_depart': date.today().isoformat(),
             'montant_hebdo': 1000, 'nouveau_pin': '5678', 'reprendre': '1'})
-        nouvelle = Cotisation.objects.get(nom='Saison 2')
+        nouvelle = Cotisation.objects.get(nom='Période 2')
         self.assertEqual([(p.nom, p.telephone) for p in nouvelle.participants.all()],
                          [('Awa Diallo', '0701020304')])
         self.client.post(reverse('cotisation_rouvrir', args=[self.c.pk]))
@@ -298,7 +298,7 @@ class ChangementDeTarifTests(Base):
 
     def regler(self, montant, **extra):
         return self.client.post(reverse('cotisation_reglages', args=[self.c.pk]), {
-            'nom': 'Saison', 'type_cotisation': 'fixe', 'date_depart': il_y_a(3).isoformat(),
+            'nom': 'Période', 'type_cotisation': 'fixe', 'date_depart': il_y_a(3).isoformat(),
             'montant_hebdo': montant, **extra})
 
     def test_les_semaines_passees_gardent_leur_prix(self):
@@ -344,7 +344,7 @@ class TypeVerrouilleTests(Base):
         self.url = reverse('cotisation_reglages', args=[self.c.pk])
 
     def passer_en_libre(self):
-        self.client.post(self.url, {'nom': 'Saison', 'type_cotisation': 'libre'})
+        self.client.post(self.url, {'nom': 'Période', 'type_cotisation': 'libre'})
         self.c.refresh_from_db()
         return self.c.type_cotisation
 

@@ -6,12 +6,12 @@
 {% block content %}
 <div class="cols">
   <div class="aside stack">
-    <section aria-labelledby="t-saison">
-      <div class="section-head"><h2 id="t-saison">Saison</h2></div>
+    <section aria-labelledby="t-periode">
+      <div class="section-head"><h2 id="t-periode">Période</h2></div>
       <div class="panel pad stack" style="gap:12px">
         {% if cotisation.est_cloturee %}
           <p class="hint">Clôturée le {{ cotisation.cloturee_le|date:"d/m/Y" }}. Les comptes sont figés.</p>
-          <a class="btn btn-primary btn-block" href="{% url 'cotisation_creer' %}?depuis={{ cotisation.pk }}">{% icon "plus" %}Nouvelle saison</a>
+          <a class="btn btn-primary btn-block" href="{% url 'cotisation_creer' %}?depuis={{ cotisation.pk }}">{% icon "plus" %}Nouvelle période</a>
           <form method="post" action="{% url 'cotisation_rouvrir' cotisation.pk %}" data-confirm="Rouvrir cette cotisation ? La période de clôture comptera comme une pause.">{% csrf_token %}
             <button type="submit" class="btn btn-block">Rouvrir</button></form>
         {% else %}
@@ -26,7 +26,7 @@
             {% endif %}
           {% endif %}
           <form method="post" action="{% url 'cotisation_cloturer' cotisation.pk %}" data-confirm="Clôturer la cotisation ? Plus aucune saisie possible tant qu'elle n'est pas rouverte.">{% csrf_token %}
-            <button type="submit" class="btn btn-block">{% icon "lock" %}Clôturer la saison</button></form>
+            <button type="submit" class="btn btn-block">{% icon "lock" %}Clôturer la période</button></form>
         {% endif %}
       </div>
     </section>

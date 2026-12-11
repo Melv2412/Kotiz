@@ -308,7 +308,7 @@ class Paiement(models.Model):
 
 
 class PauseGlobale(models.Model):
-    """Période où personne ne cotise (vacances, interruption de saison, etc.)."""
+    """Période où personne ne cotise (vacances, interruption de période, etc.)."""
     cotisation = models.ForeignKey(Cotisation, on_delete=models.CASCADE, related_name='pauses', null=True)
     date_debut = models.DateField(default=date.today)
     date_fin = models.DateField(null=True, blank=True)
